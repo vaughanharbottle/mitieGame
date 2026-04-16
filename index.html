@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Maze Runner</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d0d1a;
+      color: #e0e0f0;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .screen { display: none; }
+    .screen.active { display: flex; flex-direction: column; align-items: center; }
+
+    /* ── Select ── */
+    #selectScreen h1 { font-size: 2.8rem; color: #e94560; margin-bottom: 6px; letter-spacing: 2px; }
+    #selectScreen .sub { color: #778; margin-bottom: 28px; font-size: 0.9rem; }
+    .char-grid { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-bottom: 28px; }
+    .char-card {
+      background: #16213e; border: 2px solid #1a2a5e; border-radius: 14px;
+      padding: 18px 14px; width: 148px; text-align: center;
+      cursor: pointer; user-select: none;
+      transition: border-color 0.15s, transform 0.15s, background 0.15s;
+    }
+    .char-card:hover { border-color: #e94560; transform: translateY(-3px); }
+    .char-card.selected { border-color: #e94560; background: #1e2a60; }
+    .char-avatar { font-size: 2.4rem; margin-bottom: 8px; }
+    .char-name { font-weight: 700; font-size: 1.05rem; margin-bottom: 6px; }
+    .char-skill { font-size: 0.72rem; color: #99a; line-height: 1.4; }
+    #startBtn {
+      padding: 12px 44px; font-size: 1.1rem; font-weight: 600;
+      background: #e94560; color: #fff; border: none; border-radius: 10px;
+      cursor: pointer; opacity: 0.4; pointer-events: none;
+      transition: opacity 0.2s, background 0.15s;
+    }
+    #startBtn.ready { opacity: 1; pointer-events: all; }
+    #startBtn.ready:hover { background: #c73450; }
+
+    /* ── Countdown ── */
+    #countdownScreen { gap: 8px; }
+    #cdLabel { font-size: 1.1rem; color: #778; letter-spacing: 3px; text-transform: uppercase; }
+    #cdNum { font-size: 9rem; font-weight: 900; color: #e94560; line-height: 1; text-align: center; min-width: 180px; }
+
+    /* ── Game ── */
+    #gameScreen { gap: 10px; }
+    #hud {
+      display: flex; gap: 24px; background: #16213e;
+      border: 1px solid #1a2a5e; border-radius: 10px;
+      padding: 8px 24px; align-items: center;
+    }
+    .hi { display: flex; flex-direction: column; align-items: center; }
+    .hl { font-size: 0.62rem; color: #556; text-transform: uppercase; letter-spacing: 1px; }
+    .hv { font-size: 1.25rem; font-weight: 700; }
+    .hv.on { color: #4ecca3; }
+    .hv.off { color: #445; }
+    canvas { display: block; }
+    #tip { font-size: 0.75rem; color: #334; margin-top: 2px; }
+
+    /* ── Game over ── */
+    #gameoverScreen { gap: 14px; }
+    #goTitle { font-size: 3rem; font-weight: 900; }
+    #goTitle.win { color: #4ecca3; }
+    #goTitle.lose { color: #e94560; }
+    #goScore { font-size: 1.8rem; }
+    #goMsg { color: #778; font-size: 0.95rem; }
+    #playAgain {
+      margin-top: 8px; padding: 11px 40px; font-size: 1.05rem; font-weight: 600;
+      background: #e94560; color: #fff; border: none; border-radius: 10px; cursor: pointer;
+    }
+    #playAgain:hover { background: #c73450; }
+  </style>
+</head>
+<body>
+
+<!-- SELECT -->
+<div id="selectScreen" class="screen active">
+  <h1>MAZE RUNNER</h1>
+  <p class="sub">Choose your character · Arrow keys to move · Q to use your ability</p>
+  <div class="char-grid">
+    <div class="char-card" data-char="rakesh">
+      <div class="char-avatar">🏃</div>
+      <div class="char-name">Rakesh</div>
+      <div class="char-skill"><strong>Q: Speed burst</strong><br>Move twice as fast for 3 seconds</div>
+    </div>
+    <div class="char-card" data-char="jenna">
+      <div class="char-avatar">⚔️</div>
+      <div class="char-name">Jenna</div>
+      <div class="char-skill"><strong>Q: Monster Slayer</strong><br>Defeats the nearest monster within range (1 use)</div>
+    </div>
+    <div class="char-card" data-char="kesh">
+      <div class="char-avatar">🥊</div>
+      <div class="char-name">Kesh</div>
+      <div class="char-skill"><strong>Q: Kick</strong><br>Pushes a nearby monster back to its lair (3 uses)</div>
+    </div>
+    <div class="char-card" data-char="charlie">
+      <div class="char-avatar">✨</div>
+      <div class="char-name">Charlie</div>
+      <div class="char-skill"><strong>Q: Teleport</strong><br>Jumps to a nearby safe location (1 use)</div>
+    </div>
+    <div class="char-card" data-char="david">
+      <div class="char-avatar">👻</div>
+      <div class="char-name">David</div>
+      <div class="char-skill"><strong>Q: Hide</strong><br>Invisible to monsters for 5 seconds (1 use)</div>
+    </div>
+  </div>
+  <button id="startBtn">Choose a character</button>
+</div>
+
+<!-- COUNTDOWN -->
+<div id="countdownScreen" class="screen">
+  <div id="cdLabel">Get ready</div>
+  <div id="cdNum">3</div>
+</div>
+
+<!-- GAME -->
+<div id="gameScreen" class="screen">
+  <div id="hud">
+    <div class="hi"><span class="hl">Score</span><span class="hv" id="hScore">0</span></div>
+    <div class="hi"><span class="hl">Prizes</span><span class="hv" id="hPrizes">0 / 3</span></div>
+    <div class="hi"><span class="hl">Character</span><span class="hv" id="hChar">—</span></div>
+    <div class="hi"><span class="hl">Ability [Q]</span><span class="hv" id="hAbility">Ready</span></div>
+  </div>
+  <canvas id="canvas"></canvas>
+  <div id="tip">Arrow keys to move · Q = special ability · Collect ⭐ · Reach 🚪</div>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameoverScreen" class="screen">
+  <div id="goTitle">—</div>
+  <div id="goScore"></div>
+  <div id="goMsg"></div>
+  <button id="playAgain">Play Again</button>
+</div>
+
+<script>
+'use strict';
+
+// ── Constants ────────────────────────────────────────────────────────────────
+const ROWS = 21, COLS = 21, CELL = 32, WALL = 4;
+const CW = COLS * CELL, CH = ROWS * CELL;
+const NUM_PRIZES = 3;
+const CHASE_DIST  = 5;    // manhattan distance to trigger chase
+const PATROL_MS   = 520;  // ms per patrol step
+const CHASE_MS    = 280;  // ms per chase step
+const MOVE_MS     = 160;  // player move cooldown (normal)
+const MOVE_MS_FAST = 70;  // player move cooldown (Rakesh speed burst)
+
+// ── Directions ───────────────────────────────────────────────────────────────
+const DIR = {
+  N: { dr:-1, dc: 0, opp:'S' },
+  S: { dr: 1, dc: 0, opp:'N' },
+  E: { dr: 0, dc: 1, opp:'W' },
+  W: { dr: 0, dc:-1, opp:'E' },
+};
+const DKEYS = Object.keys(DIR);
+
+// ── Utilities ────────────────────────────────────────────────────────────────
+const rand  = n => Math.floor(Math.random() * n);
+const mdist = (r1,c1,r2,c2) => Math.abs(r1-r2)+Math.abs(c1-c2);
+function shuffle(a) {
+  for (let i=a.length-1;i>0;i--){ const j=rand(i+1); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+
+// ── Maze (recursive backtracking) ────────────────────────────────────────────
+function makeMaze() {
+  const g = Array.from({length:ROWS}, ()=>
+    Array.from({length:COLS}, ()=>({N:true,S:true,E:true,W:true,vis:false}))
+  );
+  function carve(r,c) {
+    g[r][c].vis = true;
+    for (const d of shuffle([...DKEYS])) {
+      const {dr,dc,opp} = DIR[d];
+      const nr=r+dr, nc=c+dc;
+      if (nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&!g[nr][nc].vis) {
+        g[r][c][d]=false; g[nr][nc][opp]=false;
+        carve(nr,nc);
+      }
+    }
+  }
+  carve(0,0);
+  return g;
+}
+
+// ── BFS: shortest path ───────────────────────────────────────────────────────
+function bfsPath(g, sr,sc, er,ec) {
+  const vis = Array.from({length:ROWS},()=>Array(COLS).fill(false));
+  const par = Array.from({length:ROWS},()=>Array(COLS).fill(null));
+  vis[sr][sc]=true;
+  const q=[[sr,sc]];
+  while (q.length) {
+    const [r,c]=q.shift();
+    if (r===er&&c===ec) {
+      const path=[]; let cur=[er,ec];
+      while(cur){path.unshift(cur);cur=par[cur[0]][cur[1]];}
+      return path;
+    }
+    for (const d of DKEYS) {
+      if (g[r][c][d]) continue;
+      const {dr,dc}=DIR[d]; const nr=r+dr,nc=c+dc;
+      if (!vis[nr]?.[nc]) { vis[nr][nc]=true; par[nr][nc]=[r,c]; q.push([nr,nc]); }
+    }
+  }
+  return null;
+}
+
+// ── BFS: reachable area ──────────────────────────────────────────────────────
+function bfsArea(g, sr,sc, maxSteps) {
+  const dist = Array.from({length:ROWS},()=>Array(COLS).fill(-1));
+  dist[sr][sc]=0;
+  const q=[[sr,sc,0]], out=[[sr,sc]];
+  while(q.length){
+    const [r,c,d]=q.shift();
+    if(d>=maxSteps) continue;
+    for(const dir of DKEYS){
+      if(g[r][c][dir]) continue;
+      const {dr,dc}=DIR[dir]; const nr=r+dr,nc=c+dc;
+      if(dist[nr]?.[nc]===-1){ dist[nr][nc]=d+1; out.push([nr,nc]); q.push([nr,nc,d+1]); }
+    }
+  }
+  return out;
+}
+
+// ── Prize placement (dead ends, far from start) ──────────────────────────────
+function placePrizes(g) {
+  const dead=[];
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    if(r===0&&c===0) continue;
+    if(r===ROWS-1&&c===COLS-1) continue;
+    let open=0; for(const d of DKEYS) if(!g[r][c][d]) open++;
+    if(open===1) dead.push([r,c]);
+  }
+  shuffle(dead);
+  dead.sort((a,b)=>mdist(b[0],b[1],0,0)-mdist(a[0],a[1],0,0));
+  return dead.slice(0,NUM_PRIZES).map(([r,c])=>({row:r,col:c,collected:false}));
+}
+
+// ── Character definitions ────────────────────────────────────────────────────
+const CHARS = {
+  rakesh:  { name:'Rakesh',  emoji:'🏃', color:'#4ecca3', charges:1 },
+  jenna:   { name:'Jenna',   emoji:'⚔️',  color:'#ff6b9d', charges:1 },
+  kesh:    { name:'Kesh',    emoji:'🥊', color:'#ffa500', charges:3 },
+  charlie: { name:'Charlie', emoji:'✨', color:'#a855f7', charges:1 },
+  david:   { name:'David',   emoji:'👻', color:'#60a5fa', charges:1 },
+};
+
+// ── Game state ───────────────────────────────────────────────────────────────
+let G = null, monTimers=[], raf=null, lastMove=0, selChar=null;
+
+function initGame(charKey) {
+  const maze   = makeMaze();
+  const prizes = placePrizes(maze);
+  G = {
+    charKey, char: CHARS[charKey], maze,
+    player:   { row:0, col:0 },
+    prizes,
+    monsters: prizes.map(p=>({
+      row:p.row, col:p.col,
+      homeRow:p.row, homeCol:p.col,
+      lastRow:-1, lastCol:-1,
+      mode:'patrol', alive:true,
+    })),
+    exit: { row:ROWS-1, col:COLS-1 },
+    score:0, prizesGot:0, alive:true, won:false,
+    charges: CHARS[charKey].charges,
+    moveCooldown: MOVE_MS,
+    hidden:false, hiddenEnd:0,
+    speedOn:false,
+  };
+}
+
+// ── Ability ──────────────────────────────────────────────────────────────────
+function useAbility() {
+  if (!G||!G.alive) return;
+  const {charKey} = G;
+
+  if (charKey==='rakesh') {
+    if (G.charges<=0||G.speedOn) return;
+    G.charges--; G.speedOn=true; G.moveCooldown=MOVE_MS_FAST;
+    setTimeout(()=>{ if(G){G.speedOn=false;G.moveCooldown=MOVE_MS;updateHUD();} },3000);
+
+  } else if (charKey==='jenna') {
+    if (G.charges<=0) return;
+    const live = G.monsters.filter(m=>m.alive);
+    if (!live.length) return;
+    live.sort((a,b)=>mdist(G.player.row,G.player.col,a.row,a.col)-mdist(G.player.row,G.player.col,b.row,b.col));
+    if (mdist(G.player.row,G.player.col,live[0].row,live[0].col)>7) return;
+    G.charges--; live[0].alive=false;
+
+  } else if (charKey==='kesh') {
+    if (G.charges<=0) return;
+    const near = G.monsters.filter(m=>m.alive&&mdist(G.player.row,G.player.col,m.row,m.col)<=2);
+    if (!near.length) return;
+    near.sort((a,b)=>mdist(G.player.row,G.player.col,a.row,a.col)-mdist(G.player.row,G.player.col,b.row,b.col));
+    G.charges--;
+    const m=near[0];
+    const path=bfsPath(G.maze,m.row,m.col,m.homeRow,m.homeCol);
+    if (path&&path.length>=3)      { m.row=path[2][0]; m.col=path[2][1]; }
+    else if (path&&path.length>=2) { m.row=path[1][0]; m.col=path[1][1]; }
+    else                           { m.row=m.homeRow;  m.col=m.homeCol;  }
+    m.mode='patrol';
+
+  } else if (charKey==='charlie') {
+    if (G.charges<=0) return;
+    G.charges--;
+    const area = bfsArea(G.maze,G.player.row,G.player.col,7);
+    const safe = area.filter(([r,c])=>
+      !(r===G.player.row&&c===G.player.col) &&
+      !G.monsters.some(m=>m.alive&&mdist(r,c,m.row,m.col)<3)
+    );
+    if (safe.length) { const t=safe[rand(safe.length)]; G.player.row=t[0]; G.player.col=t[1]; }
+
+  } else if (charKey==='david') {
+    if (G.charges<=0||G.hidden) return;
+    G.charges--; G.hidden=true;
+    setTimeout(()=>{ if(G){G.hidden=false;updateHUD();} },5000);
+  }
+
+  updateHUD();
+}
+
+// ── Player movement ───────────────────────────────────────────────────────────
+function tryMove(dr,dc) {
+  if (!G||!G.alive) return;
+  const now=Date.now();
+  if (now-lastMove<G.moveCooldown) return;
+  lastMove=now;
+  const {row,col}=G.player;
+  const dmap={'-10':'N','10':'S','01':'E','0-1':'W'};
+  const d=dmap[`${dr}${dc}`];
+  if (G.maze[row][col][d]) return;
+  G.player.row=row+dr; G.player.col=col+dc;
+
+  G.prizes.forEach(p=>{
+    if(!p.collected&&p.row===G.player.row&&p.col===G.player.col){
+      p.collected=true; G.score+=100; G.prizesGot++;
+    }
+  });
+
+  if (G.player.row===G.exit.row&&G.player.col===G.exit.col) { G.score+=100; endGame(true); return; }
+  checkHit(); updateHUD();
+}
+
+// ── Monster AI ───────────────────────────────────────────────────────────────
+function startMonsters() {
+  clearTimers();
+  G.monsters.forEach((m,i)=>{
+    function tick(){
+      if(!G||!G.alive||!m.alive) return;
+      const d=mdist(G.player.row,G.player.col,m.row,m.col);
+      m.mode=(!G.hidden&&d<=CHASE_DIST)?'chase':'patrol';
+      if(m.mode==='chase') chaseStep(m); else patrolStep(m);
+      checkHit();
+      monTimers[i]=setTimeout(tick, m.mode==='chase'?CHASE_MS:PATROL_MS);
+    }
+    monTimers[i]=setTimeout(tick, PATROL_MS+rand(300));
+  });
+}
+
+function clearTimers(){ monTimers.forEach(clearTimeout); monTimers=[]; }
+
+function patrolStep(m) {
+  const moves=[];
+  for(const d of DKEYS){
+    if(G.maze[m.row][m.col][d]) continue;
+    const {dr,dc}=DIR[d]; const nr=m.row+dr,nc=m.col+dc;
+    if(mdist(nr,nc,m.homeRow,m.homeCol)<=4) moves.push([nr,nc]);
+  }
+  if(!moves.length) return;
+  const pref=moves.filter(([r,c])=>!(r===m.lastRow&&c===m.lastCol));
+  const pool=pref.length?pref:moves;
+  const chosen=pool[rand(pool.length)];
+  m.lastRow=m.row; m.lastCol=m.col;
+  m.row=chosen[0]; m.col=chosen[1];
+}
+
+function chaseStep(m) {
+  const path=bfsPath(G.maze,m.row,m.col,G.player.row,G.player.col);
+  if(path&&path.length>=2){ m.row=path[1][0]; m.col=path[1][1]; }
+}
+
+function checkHit() {
+  if(!G||!G.alive||G.hidden) return;
+  if(G.monsters.some(m=>m.alive&&m.row===G.player.row&&m.col===G.player.col)) endGame(false);
+}
+
+// ── HUD ───────────────────────────────────────────────────────────────────────
+function updateHUD() {
+  if(!G) return;
+  document.getElementById('hScore').textContent  = G.score;
+  document.getElementById('hPrizes').textContent = `${G.prizesGot} / ${NUM_PRIZES}`;
+  document.getElementById('hChar').textContent   = G.char.name;
+  const el=document.getElementById('hAbility');
+  let txt='Ready', cls='hv';
+  const {charKey,charges}=G;
+  if (charKey==='kesh') {
+    txt=charges>0?`${charges} kick${charges>1?'s':''} left`:'Used up';
+    if(!charges) cls='hv off';
+  } else if (!charges) {
+    txt='Used'; cls='hv off';
+  } else if (charKey==='rakesh'&&G.speedOn) {
+    txt='⚡ ACTIVE'; cls='hv on';
+  } else if (charKey==='david'&&G.hidden) {
+    txt='👁 HIDING'; cls='hv on';
+  }
+  el.textContent=txt; el.className=cls;
+}
+
+// ── Rendering ────────────────────────────────────────────────────────────────
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+canvas.width=CW; canvas.height=CH;
+
+function render() {
+  if(!G) return;
+
+  // Background (wall colour)
+  ctx.fillStyle='#06060f';
+  ctx.fillRect(0,0,CW,CH);
+
+  // Floor tiles + passage connections
+  ctx.fillStyle='#1a1a3a';
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const x=c*CELL, y=r*CELL;
+    ctx.fillRect(x+WALL, y+WALL, CELL-2*WALL, CELL-2*WALL);
+    if(!G.maze[r][c].N&&r>0)      ctx.fillRect(x+WALL, y-WALL,      CELL-2*WALL, 2*WALL);
+    if(!G.maze[r][c].S&&r<ROWS-1) ctx.fillRect(x+WALL, y+CELL-WALL, CELL-2*WALL, 2*WALL);
+    if(!G.maze[r][c].E&&c<COLS-1) ctx.fillRect(x+CELL-WALL, y+WALL, 2*WALL, CELL-2*WALL);
+    if(!G.maze[r][c].W&&c>0)      ctx.fillRect(x-WALL, y+WALL,      2*WALL, CELL-2*WALL);
+  }
+
+  // Exit
+  fillCell(G.exit.row, G.exit.col, '#4ecca322');
+  drawEmoji(G.exit.row, G.exit.col, '🚪');
+
+  // Prizes
+  G.prizes.forEach(p=>{
+    if(p.collected) return;
+    fillCell(p.row, p.col, '#ffd70030');
+    drawEmoji(p.row, p.col, '⭐');
+  });
+
+  // Monsters
+  G.monsters.forEach(m=>{
+    if(!m.alive) return;
+    fillCell(m.row, m.col, m.mode==='chase'?'#ff000060':'#cc000035');
+    drawEmoji(m.row, m.col, '👾');
+  });
+
+  // Player
+  const alpha = G.hidden?'55':'bb';
+  fillCell(G.player.row, G.player.col, G.char.color+alpha);
+  drawEmoji(G.player.row, G.player.col, G.char.emoji);
+
+  // Start label
+  ctx.fillStyle='#ffffff1a';
+  ctx.font='8px sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('START', CELL/2, CELL/2);
+
+  raf=requestAnimationFrame(render);
+}
+
+function fillCell(r,c,color){ ctx.fillStyle=color; ctx.fillRect(c*CELL+WALL,r*CELL+WALL,CELL-2*WALL,CELL-2*WALL); }
+function drawEmoji(r,c,em){ ctx.font=`${CELL-10}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(em,c*CELL+CELL/2,r*CELL+CELL/2); }
+
+// ── Game flow ────────────────────────────────────────────────────────────────
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+
+function endGame(won) {
+  G.alive=false; G.won=won;
+  clearTimers();
+  if(raf){ cancelAnimationFrame(raf); raf=null; }
+  setTimeout(()=>{
+    show('gameoverScreen');
+    const t=document.getElementById('goTitle');
+    t.textContent=won?'You Escaped!':'Caught!';
+    t.className=won?'win':'lose';
+    document.getElementById('goScore').textContent=`Score: ${G.score}`;
+    document.getElementById('goMsg').textContent=won
+      ?`You collected ${G.prizesGot} of ${NUM_PRIZES} prizes.`
+      :`Caught with ${G.score} points.`;
+  },150);
+}
+
+function startCountdown(charKey) {
+  show('countdownScreen');
+  let n=3;
+  const el=document.getElementById('cdNum');
+  el.textContent=n;
+  const iv=setInterval(()=>{
+    n--;
+    if(n>0)     el.textContent=n;
+    else if(n===0) el.textContent='GO!';
+    else { clearInterval(iv); startGame(charKey); }
+  },1000);
+}
+
+function startGame(charKey) {
+  initGame(charKey);
+  show('gameScreen');
+  updateHUD();
+  startMonsters();
+  raf=requestAnimationFrame(render);
+}
+
+function resetGame() {
+  clearTimers();
+  if(raf){ cancelAnimationFrame(raf); raf=null; }
+  G=null; selChar=null;
+  document.querySelectorAll('.char-card').forEach(c=>c.classList.remove('selected'));
+  const btn=document.getElementById('startBtn');
+  btn.textContent='Choose a character';
+  btn.classList.remove('ready');
+  show('selectScreen');
+}
+
+// ── Input ────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.char-card').forEach(card=>{
+  card.addEventListener('click',()=>{
+    document.querySelectorAll('.char-card').forEach(c=>c.classList.remove('selected'));
+    card.classList.add('selected');
+    selChar=card.dataset.char;
+    const btn=document.getElementById('startBtn');
+    btn.textContent=`Play as ${CHARS[selChar].name}`;
+    btn.classList.add('ready');
+  });
+});
+document.getElementById('startBtn').addEventListener('click',()=>{ if(selChar) startCountdown(selChar); });
+document.getElementById('playAgain').addEventListener('click',resetGame);
+document.addEventListener('keydown',e=>{
+  switch(e.key){
+    case 'ArrowUp':    e.preventDefault(); tryMove(-1, 0); break;
+    case 'ArrowDown':  e.preventDefault(); tryMove( 1, 0); break;
+    case 'ArrowLeft':  e.preventDefault(); tryMove( 0,-1); break;
+    case 'ArrowRight': e.preventDefault(); tryMove( 0, 1); break;
+    case 'q': case 'Q': useAbility(); break;
+  }
+});
+</script>
+</body>
+</html>
