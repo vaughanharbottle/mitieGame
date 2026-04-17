@@ -141,7 +141,7 @@
 'use strict';
 
 // ── Constants ────────────────────────────────────────────────────────────────
-const ROWS = 21, COLS = 21, CELL = 32, WALL = 4;
+const ROWS = 15, COLS = 15, CELL = 32, WALL = 4;
 const CW = COLS * CELL, CH = ROWS * CELL;
 const NUM_PRIZES = 3;
 const CHASE_DIST  = 5;    // manhattan distance to trigger chase
@@ -226,18 +226,16 @@ function bfsArea(g, sr,sc, maxSteps) {
   return out;
 }
 
-// ── Prize placement (dead ends, far from start) ──────────────────────────────
+// ── Prize placement (random cells, excluding start & exit) ───────────────────
 function placePrizes(g) {
-  const dead=[];
+  const cells=[];
   for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
     if(r===0&&c===0) continue;
     if(r===ROWS-1&&c===COLS-1) continue;
-    let open=0; for(const d of DKEYS) if(!g[r][c][d]) open++;
-    if(open===1) dead.push([r,c]);
+    cells.push([r,c]);
   }
-  shuffle(dead);
-  dead.sort((a,b)=>mdist(b[0],b[1],0,0)-mdist(a[0],a[1],0,0));
-  return dead.slice(0,NUM_PRIZES).map(([r,c])=>({row:r,col:c,collected:false}));
+  shuffle(cells);
+  return cells.slice(0,NUM_PRIZES).map(([r,c])=>({row:r,col:c,collected:false}));
 }
 
 // ── Character definitions ────────────────────────────────────────────────────
